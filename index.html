@@ -40,6 +40,10 @@
   .primary { min-height: 42px; padding: 8px 17px; border: 1px solid #bddb81; border-radius: 8px; font-size: .9rem; font-weight: 750; background: var(--green); color: var(--ink); white-space: nowrap; }
   .primary:hover { background: #caed84; }
   main { padding-block: 36px 64px; }
+  .app-footer { border-top: 1px solid var(--line); padding: 18px 0; background: #fff; }
+  .app-footer .shell { display: flex; justify-content: flex-end; }
+  .app-footer a { color: #355b20; font-size: .875rem; text-underline-offset: .2em; }
+  .app-footer a:focus-visible { outline: 3px solid #567c25; outline-offset: 4px; }
   .section-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
   .preview-actions, .history-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .history-controls button { min-height: 36px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); font-size: .875rem; }
@@ -114,6 +118,7 @@
   .target { display: grid; grid-template-columns: 30px auto; gap: 7px; align-items: center; min-height: 44px; padding: 6px 8px; cursor: grab; touch-action: none; user-select: none; background: #f5f7f2; border: 1px solid var(--line); border-radius: 7px; }
   .target:hover { background: #edf3e4; border-color: #849577; }
   .target[aria-pressed="true"] { background: #e8f5cc; border-color: #567c25; box-shadow: inset 0 0 0 1px #567c25; }
+  .target.replace-over { background: var(--green); border-color: #567c25; outline: 2px solid #567c25; outline-offset: 2px; opacity: 1; }
   .target .swatch { width: 30px; height: 30px; }
   .target code { font-size: .78rem; color: var(--ink); }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -207,12 +212,15 @@
     <p id="history-status" class="sr-only" role="status"></p>
   </section>
   <section class="palette" id="palette-section" aria-labelledby="palette-heading">
-    <div class="section-head"><div><h2 id="palette-heading">色のまとまり</h2><p class="note">色見本をクリックして強調できます。左の色見本は1色ずつ、右の代表色をドラッグするとグループを統合できます。グループの順序は右下の取っ手で変えられます。左の見本をグループの外へドラッグすると、緑の線が出た位置に新しいグループを作れます。</p><p class="note" id="distance-definition">色差は128色版の各ピクセルと代表色のRGB距離です。不透明度が低いピクセルほど重みを小さくしています。</p></div><p class="meta" id="palette-count"></p></div>
+    <div class="section-head"><div><h2 id="palette-heading">色のまとまり</h2><p class="note">色見本はクリックで強調できます。左の見本を右の代表色に重ねると代表色を変更し、緑の挿入線に置くと新しいグループを作れます。代表色のドラッグで統合、右下の取っ手で並べ替えができます。</p><p class="note" id="distance-definition">色差は128色版の各ピクセルと代表色のRGB距離です。不透明度が低いピクセルほど重みを小さくしています。</p></div><p class="meta" id="palette-count"></p></div>
     <div class="groups" id="groups"></div>
     <div class="new-group-hint" id="new-group-hint" aria-hidden="true" hidden>新しいグループを作る</div>
     <p class="sr-only" id="palette-status" role="status"></p>
   </section>
 </main>
+<footer class="app-footer">
+  <div class="shell"><a href="./support.html" target="_blank" rel="noopener" aria-label="開発を応援（新しいタブで開きます）">開発を応援</a></div>
+</footer>
 <script>
 'use strict';
 
@@ -764,12 +772,18 @@ function publish(image, limit, selectedColor) {
     render();
   }
 
+  function markDropTarget(target, operation) {
+    if (!target) return;
+    if (target.replace) target.group.button.classList[operation]('replace-over');
+    else target.row.classList[operation](target.edge ? 'drop-' + target.edge : 'drag-over');
+  }
+
   function setDropGroup(target) {
-    if (target === dropGroup || (target?.edge && target.row === dropGroup?.row && target.edge === dropGroup.edge)) return;
-    const marker = drop => drop.edge ? 'drop-' + drop.edge : 'drag-over';
-    if (dropGroup?.row) dropGroup.row.classList.remove(marker(dropGroup));
+    if (target === dropGroup || (target && dropGroup && target.row === dropGroup.row &&
+        target.edge === dropGroup.edge && target.replace === dropGroup.replace)) return;
+    markDropTarget(dropGroup, 'remove');
     dropGroup = target;
-    if (dropGroup?.row) dropGroup.row.classList.add(marker(dropGroup));
+    markDropTarget(dropGroup, 'add');
   }
 
   function nearestGroup(x, y) {
@@ -821,6 +835,9 @@ function publish(image, limit, selectedColor) {
     const row = hit?.closest('.group');
     const group = palette.find(item => item.row === row);
     if (drag.onDrop === reorderGroups) return findSortTarget(hit, group, x, y);
+    if (group && drag.onDrop === moveColor && hit.closest('.target') === group.button) {
+      return { group, row, replace: true };
+    }
     if (group === drag.entry.group) return null;
     return group ?? (drag.onDrop === moveColor ? findCreationSlot(x, y) : null);
   }
@@ -876,6 +893,7 @@ function publish(image, limit, selectedColor) {
     setDropGroup(null);
     newGroupHint.hidden = true;
     if (destination?.create) splitSource(entry, destination);
+    else if (destination?.replace) replaceRepresentative(entry, destination.group);
     else if (destination) onDrop(entry, destination);
   }
 
@@ -896,7 +914,7 @@ function publish(image, limit, selectedColor) {
     entry.group = destination;
   }
 
-  function applyPaletteEdit(label, message, nextGroups = result.groups) {
+  function applyPaletteEdit(label, message, nextGroups = result.groups, nextSelection = selection) {
     const before = image.edits.get(limit);
     const after = copyGroups(nextGroups);
     image.edits.set(limit, after);
@@ -905,11 +923,11 @@ function publish(image, limit, selectedColor) {
       render();
     } else {
       try {
-        publish(image, limit, selection);
+        publish(image, limit, nextSelection);
       } catch {
         if (before) image.edits.set(limit, before);
         else image.edits.delete(limit);
-        fail('新しい色グループを表示できませんでした。');
+        fail('色グループの変更を表示できませんでした。');
         return;
       }
     }
@@ -924,6 +942,30 @@ function publish(image, limit, selectedColor) {
     updateGroup(previous);
     updateGroup(destination);
     applyPaletteEdit('色見本の移動', hex(entry.color) + ' を代表色 ' + hex(destination.target) + ' に移動しました。');
+  }
+
+  function replaceRepresentative(entry, destination) {
+    const { color, group } = entry;
+    if (hasColor(destination.target, 0, color)) {
+      if (group !== destination) moveColor(entry, destination);
+      return;
+    }
+
+    const nextGroups = copyGroups(result.groups);
+    const replacement = nextGroups[result.groups.indexOf(destination.model)];
+    const oldTarget = replacement.target;
+    const matching = nextGroups.find(item => hasColor(item.target, 0, color));
+    if (matching) matching.target = oldTarget;
+    replacement.target = color;
+    if (group !== destination) {
+      const source = nextGroups[result.groups.indexOf(group.model)];
+      source.sources.splice(source.sources.indexOf(color), 1);
+      replacement.sources.push(color);
+    }
+
+    const selectedIndex = palette.findIndex(item => item.button === selection?.button);
+    const nextSelection = selectedIndex < 0 ? selection : { ...selection, color: nextGroups[selectedIndex].target };
+    applyPaletteEdit('代表色の変更', '代表色を ' + hex(oldTarget) + ' から ' + hex(color) + ' に変更しました。', nextGroups, nextSelection);
   }
 
   function splitSource(entry, insertion) {
