@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="画像サイズをそのままに、128色版と16色版の画像と色の対応を比較します。">
+<meta name="description" content="画像サイズをそのままに、128色版と2〜128色に減色した画像を比較します。">
 <title>減色職人</title>
 <style>
   :root {
@@ -26,6 +26,10 @@
   header { border-bottom: 1px solid var(--line); background: #fff; }
   .shell { width: min(1200px, 100% - 64px); margin-inline: auto; }
   .top { display: flex; justify-content: space-between; align-items: center; min-height: 84px; gap: 20px; }
+  .file-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+  .file-action { min-height: 42px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: .875rem; font-weight: 650; white-space: nowrap; }
+  .file-action:hover:not(:disabled) { background: #edf3e4; border-color: #849577; }
+  .file-action:disabled { cursor: default; color: var(--muted); opacity: .55; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .mark { display: grid; grid-template-columns: repeat(2, 7px); gap: 2px; padding: 9px; background: var(--ink); border-radius: 8px; }
   .mark i { width: 7px; height: 7px; background: var(--green); border-radius: 1px; }
@@ -37,6 +41,15 @@
   .primary:hover { background: #caed84; }
   main { padding-block: 36px 64px; }
   .section-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+  .preview-actions, .history-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .history-controls button { min-height: 36px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); font-size: .875rem; }
+  .history-controls button:hover:not(:disabled) { background: #edf3e4; border-color: #849577; }
+  .history-controls button:disabled { cursor: default; color: var(--muted); opacity: .55; }
+  .layout-switch { display: none; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .layout-switch label { cursor: pointer; }
+  .layout-switch span { display: grid; align-items: center; min-height: 32px; padding: 0 11px; border-radius: 5px; color: var(--muted); font-size: .875rem; }
+  .layout-switch input:checked + span { background: var(--green); color: var(--ink); font-weight: 700; }
+  .layout-switch input:focus-visible + span { outline: 2px solid #567c25; outline-offset: 2px; }
   h2 { font-size: 1.35rem; margin: 0; letter-spacing: .025em; }
   p { margin: 0; }
   .note { font-size: .9rem; color: var(--muted); margin-top: 5px; }
@@ -45,6 +58,27 @@
   #dimensions { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--ink); }
   #status { margin-top: 7px; color: #943b26; font-size: .9rem; }
   #status:empty { margin: 0; }
+  .preview-controls { display: grid; grid-template-columns: minmax(0, 450px) minmax(245px, 330px); align-items: center; gap: 10px 18px; margin-bottom: 12px; }
+  .distance-summary { margin-top: 6px; }
+  .deviation-histogram { min-width: 0; margin: 0; padding: 6px 10px 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .deviation-histogram figcaption { display: block; min-height: 0; padding: 0; font-size: .875rem; font-weight: 700; }
+  .histogram-bins { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 2px 0 0; padding: 0; list-style: none; }
+  .histogram-bin { min-width: 0; text-align: center; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bin-plot { display: flex; height: 37px; flex-direction: column; align-items: center; justify-content: end; border-bottom: 1px solid #a0aea5; }
+  .bin-count { line-height: 13px; }
+  .bin-bar { width: calc(100% - 4px); height: var(--bar-height, 0px); flex: none; border-radius: 3px 3px 0 0; background: #66894a; }
+  .bin-range { display: block; padding-top: 2px; white-space: nowrap; }
+  @media (max-width: 520px) {
+    .preview-controls { grid-template-columns: minmax(0, 1fr); }
+    .deviation-histogram { width: min(100%, 330px); }
+  }
+  .distance-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .distance-summary strong { color: var(--ink); }
+  .color-control { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: min(100%, 450px); min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .color-control label { font-size: .875rem; font-weight: 700; }
+  .color-control input { width: 100%; min-width: 0; margin: 0; accent-color: #567c25; cursor: pointer; }
+  .color-control input:focus-visible { outline: 2px solid #567c25; outline-offset: 3px; border-radius: 3px; }
+  .color-control output { min-width: 5ch; text-align: right; font: 700 .875rem ui-monospace, monospace; }
   .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; position: relative; }
   .compare.dragging::after { content: "ここに画像をドロップ"; position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 1.15rem; font-weight: 750; color: var(--ink); border: 2px dashed #719044; border-radius: 12px; background: #eaf8d5ee; pointer-events: none; }
   .panel { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
@@ -56,30 +90,57 @@
   .stage canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; image-rendering: pixelated; }
   .palette { margin-top: 36px; }
   .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
-  .group { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 78px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+  .group { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 78px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+  .group-distance { grid-column: 1 / 3; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .new-group-hint { position: fixed; z-index: 4; max-width: calc(100% - 16px); padding: 6px 10px; border: 1px solid #849577; border-radius: 7px; background: var(--green); box-shadow: 0 2px 10px #16262124; color: var(--ink); font-size: .875rem; font-weight: 700; pointer-events: none; }
+  .group-sort { display: grid; place-items: center; justify-self: end; width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #f5f7f2; cursor: grab; touch-action: none; user-select: none; }
+  .group-sort:hover { background: #edf3e4; border-color: #849577; }
+  .group-sort span { width: 12px; height: 18px; background: radial-gradient(circle, var(--muted) 1.15px, transparent 1.6px) 0 0 / 6px 6px; }
+  .group-sort.dragging { opacity: .45; cursor: grabbing; }
+  .group.drop-before::before, .group.drop-after::after { position: absolute; inset-inline: 0; z-index: 1; height: 3px; border-radius: 2px; background: #567c25; content: ""; pointer-events: none; }
+  .group.drop-before::before { top: -7px; }
+  .group.drop-after::after { bottom: -7px; }
+  .group.drop-left::before { position: absolute; inset-block: 0; left: -10px; z-index: 1; width: 3px; border-radius: 2px; background: #567c25; content: ""; pointer-events: none; }
   .group.drag-over { background: #edf5dc; border-color: #567c25; box-shadow: inset 0 0 0 1px #567c25; }
   .source { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
   .swatch { display: block; flex: none; width: 24px; height: 24px; border: 1px solid #16262121; border-radius: 4px; }
   .source:empty::before { content: "色なし"; color: var(--muted); font-size: .8rem; }
   .source-swatch { padding: 0; cursor: grab; touch-action: none; user-select: none; }
   .source-swatch:hover, .source-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #567c25; position: relative; z-index: 1; }
-  .source-swatch.dragging { opacity: .45; }
-  .drag-preview { position: fixed; z-index: 3; margin: 0; translate: -50% -50%; outline: 2px solid #fff; box-shadow: 0 2px 10px #16262170; pointer-events: none; }
+  .source-swatch.dragging, .target.dragging { opacity: .45; }
+  .drag-preview { position: fixed; z-index: 4; margin: 0; translate: -50% -50%; outline: 2px solid #fff; box-shadow: 0 2px 10px #16262170; pointer-events: none; }
   .target[aria-disabled="true"] { opacity: .55; cursor: default; }
   .arrow { color: var(--muted); font-size: 1.13rem; }
-  .target { display: grid; grid-template-columns: 30px auto; gap: 7px; align-items: center; min-height: 44px; padding: 6px 8px; background: #f5f7f2; border: 1px solid var(--line); border-radius: 7px; }
+  .target { display: grid; grid-template-columns: 30px auto; gap: 7px; align-items: center; min-height: 44px; padding: 6px 8px; cursor: grab; touch-action: none; user-select: none; background: #f5f7f2; border: 1px solid var(--line); border-radius: 7px; }
   .target:hover { background: #edf3e4; border-color: #849577; }
   .target[aria-pressed="true"] { background: #e8f5cc; border-color: #567c25; box-shadow: inset 0 0 0 1px #567c25; }
   .target .swatch { width: 30px; height: 30px; }
   .target code { font-size: .78rem; color: var(--ink); }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (min-height: 540px) {
-    html { scroll-padding-top: calc(var(--preview-height) + 158px); }
+    html { scroll-padding-top: calc(var(--preview-height) + 260px); }
     .preview { position: sticky; top: 0; z-index: 2; padding-block: 8px 12px; background: var(--paper); }
+  }
+  @media (max-width: 520px) and (min-height: 540px) {
+    html { scroll-padding-top: calc(var(--preview-height) + 302px); }
+  }
+  @media (min-width: 900px) {
+    .layout-switch { display: flex; }
+    html:has(#layout-side:checked) { scroll-padding-top: 20px; }
+    main:has(#layout-side:checked) {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: 24px;
+      align-items: start;
+      --preview-height: clamp(170px, 32svh, 320px);
+    }
+    main:has(#layout-side:checked) .palette { margin-top: 0; }
+    main:has(#layout-side:checked) .groups { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 690px) {
     .shell { width: calc(100% - 30px); }
-    .top { min-height: 68px; gap: 8px; }
+    .top { min-height: 68px; flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+    .file-actions { justify-content: flex-start; }
     .brand { gap: 7px; }
     h1 { font-size: 1.15rem; }
     main { padding-top: 24px; }
@@ -93,14 +154,44 @@
 <body>
 <header><div class="shell top">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>減色職人</h1></div>
-  <button class="primary" id="choose" type="button">画像を開く</button>
+  <div class="file-actions">
+    <button class="file-action" id="open-project" type="button">作業を開く</button>
+    <button class="file-action" id="save-project" type="button" disabled>作業を保存</button>
+    <button class="primary" id="choose" type="button">画像を開く</button>
+  </div>
   <input type="file" id="file" accept="image/*" hidden>
+  <input type="file" id="project-file" accept=".json,application/json" hidden>
 </div></header>
 <main class="shell">
-  <section class="preview" aria-labelledby="comparison-heading">
+  <section class="preview" id="preview-section" aria-labelledby="comparison-heading">
     <div class="section-head">
       <div><h2 id="comparison-heading">減色プレビュー</h2><p class="note">画像サイズを保ったまま、色数だけを減らします。</p></div>
+      <div class="preview-actions">
+        <div class="history-controls" role="group" aria-label="編集履歴">
+          <button id="undo" type="button" disabled title="元に戻す（⌘Z / Ctrl+Z）" aria-keyshortcuts="Meta+Z Control+Z">元に戻す</button>
+          <button id="redo" type="button" disabled title="やり直す（⌘⇧Z / Ctrl+Shift+Z / Ctrl+Y）" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y">やり直す</button>
+        </div>
+        <fieldset class="layout-switch">
+          <legend class="sr-only">表示レイアウト</legend>
+          <label><input class="sr-only" id="layout-stacked" type="radio" name="layout" value="stacked" aria-controls="preview-section palette-section" checked><span>上下</span></label>
+          <label><input class="sr-only" id="layout-side" type="radio" name="layout" value="side" aria-controls="preview-section palette-section"><span>左右</span></label>
+        </fieldset>
+      </div>
       <p class="meta"><span id="file-name"></span><span id="dimensions"></span></p>
+    </div>
+    <div class="preview-controls">
+      <div>
+        <div class="color-control">
+          <label for="color-limit">右の色数</label>
+          <input id="color-limit" type="range" min="2" max="128" value="16" step="1" aria-valuetext="16 色" aria-controls="previewReduced histogram-bins groups" disabled>
+          <output id="color-limit-value" for="color-limit" aria-hidden="true">16 色</output>
+        </div>
+        <p class="distance-summary" aria-describedby="distance-definition"><strong>全体の色差</strong><span id="distance-summary">—</span></p>
+      </div>
+      <figure class="deviation-histogram" aria-labelledby="histogram-heading">
+        <figcaption id="histogram-heading">標準偏差の分布（グループ数）</figcaption>
+        <ul class="histogram-bins" id="histogram-bins" role="list"></ul>
+      </figure>
     </div>
     <div class="compare" id="compare" aria-busy="true">
       <figure class="panel">
@@ -108,85 +199,87 @@
         <div class="stage"><canvas id="preview128" role="img" aria-label="128色版のプレビュー"></canvas></div>
       </figure>
       <figure class="panel">
-        <figcaption><strong><span class="count">16</span> 色版</strong><span class="actual" id="count16"></span></figcaption>
-        <div class="stage"><canvas id="preview16" role="img" aria-label="16色版のプレビュー"></canvas></div>
+        <figcaption><strong><span class="count" id="reduced-limit">16</span> 色版</strong><span class="actual" id="countReduced"></span></figcaption>
+        <div class="stage"><canvas id="previewReduced" role="img" aria-label="減色後のプレビュー"></canvas></div>
       </figure>
     </div>
     <p id="status" role="status"></p>
+    <p id="history-status" class="sr-only" role="status"></p>
   </section>
-  <section class="palette" aria-labelledby="palette-heading">
-    <div class="section-head"><div><h2 id="palette-heading">色のまとまり</h2><p class="note">色見本をクリックして強調し、左の色見本を別のまとまりへドラッグして移動します。</p></div><p class="meta" id="palette-count"></p></div>
+  <section class="palette" id="palette-section" aria-labelledby="palette-heading">
+    <div class="section-head"><div><h2 id="palette-heading">色のまとまり</h2><p class="note">色見本をクリックして強調できます。左の色見本は1色ずつ、右の代表色をドラッグするとグループを統合できます。グループの順序は右下の取っ手で変えられます。左の見本をグループの外へドラッグすると、緑の線が出た位置に新しいグループを作れます。</p><p class="note" id="distance-definition">色差は128色版の各ピクセルと代表色のRGB距離です。不透明度が低いピクセルほど重みを小さくしています。</p></div><p class="meta" id="palette-count"></p></div>
     <div class="groups" id="groups"></div>
+    <div class="new-group-hint" id="new-group-hint" aria-hidden="true" hidden>新しいグループを作る</div>
     <p class="sr-only" id="palette-status" role="status"></p>
   </section>
 </main>
 <script>
 'use strict';
 
-function quantize(pixels) {
-  function representative(points) {
-    const sum = [0, 0, 0];
+function representative(points) {
+  const sum = [0, 0, 0];
+  let weight = 0;
+  for (const point of points) {
+    weight += point.weight;
+    for (let channel = 0; channel < 3; channel++) {
+      sum[channel] += point.rgb[channel] * point.weight;
+    }
+  }
+  return { rgb: sum.map(value => Math.round(value / weight)), weight };
+}
+
+function describe(points) {
+  const center = representative(points);
+  const error = [0, 0, 0];
+  for (const point of points) {
+    for (let channel = 0; channel < 3; channel++) {
+      error[channel] += (point.rgb[channel] - center.rgb[channel]) ** 2 * point.weight;
+    }
+  }
+  const axis = error.indexOf(Math.max(...error));
+  return { points, center, axis, score: error[axis] };
+}
+
+function partition(points, limit) {
+  if (!points.length) return [];
+  if (points.length <= limit) return points.map(point => describe([point]));
+  const clusters = [describe(points)];
+  while (clusters.length < limit) {
+    let index = -1;
+    for (let i = 0; i < clusters.length; i++) {
+      if (clusters[i].points.length < 2) continue;
+      if (index < 0 || clusters[i].score > clusters[index].score) index = i;
+    }
+    const { points: members, axis, center } = clusters[index];
+    members.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
+    let split = 0;
     let weight = 0;
+    while (split < members.length - 1 && weight < center.weight / 2) {
+      weight += members[split++].weight;
+    }
+    clusters.splice(index, 1, describe(members.slice(0, split)), describe(members.slice(split)));
+  }
+  return clusters;
+}
+
+function chooseColors(clusters) {
+  return clusters.map(({ points, center }) => {
+    let nearest;
+    let bestDistance = Infinity;
     for (const point of points) {
-      weight += point.weight;
-      for (let channel = 0; channel < 3; channel++) {
-        sum[channel] += point.rgb[channel] * point.weight;
+      const [r, g, b] = point.rgb;
+      const distance = (r - center.rgb[0]) ** 2 + (g - center.rgb[1]) ** 2 + (b - center.rgb[2]) ** 2;
+      if (distance < bestDistance) {
+        nearest = point;
+        bestDistance = distance;
       }
     }
-    return { rgb: sum.map(value => Math.round(value / weight)), weight };
-  }
+    // Choosing from distinct clusters avoids duplicate representative colors.
+    return { points, center: { rgb: nearest.rgb.map(Math.round), weight: center.weight } };
+  });
+}
 
-  function describe(points) {
-    const center = representative(points);
-    const error = [0, 0, 0];
-    for (const point of points) {
-      for (let channel = 0; channel < 3; channel++) {
-        error[channel] += (point.rgb[channel] - center.rgb[channel]) ** 2 * point.weight;
-      }
-    }
-    const axis = error.indexOf(Math.max(...error));
-    return { points, center, axis, score: error[axis] };
-  }
-
-  function partition(points, limit) {
-    if (!points.length) return [];
-    if (points.length <= limit) return points.map(point => describe([point]));
-    const clusters = [describe(points)];
-    while (clusters.length < limit) {
-      let index = -1;
-      for (let i = 0; i < clusters.length; i++) {
-        if (clusters[i].points.length < 2) continue;
-        if (index < 0 || clusters[i].score > clusters[index].score) index = i;
-      }
-      const { points: members, axis, center } = clusters[index];
-      members.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
-      let split = 0;
-      let weight = 0;
-      while (split < members.length - 1 && weight < center.weight / 2) {
-        weight += members[split++].weight;
-      }
-      clusters.splice(index, 1, describe(members.slice(0, split)), describe(members.slice(split)));
-    }
-    return clusters;
-  }
-
-  function chooseColors(clusters) {
-    return clusters.map(({ points, center }) => {
-      let nearest;
-      let bestDistance = Infinity;
-      for (const point of points) {
-        const [r, g, b] = point.rgb;
-        const distance = (r - center.rgb[0]) ** 2 + (g - center.rgb[1]) ** 2 + (b - center.rgb[2]) ** 2;
-        if (distance < bestDistance) {
-          nearest = point;
-          bestDistance = distance;
-        }
-      }
-      // Choosing from distinct clusters avoids duplicate representative colors.
-      return { points, center: { rgb: nearest.rgb.map(Math.round), weight: center.weight } };
-    });
-  }
-
+function quantize(pixels) {
   function pack(r, g, b) { return (r << 16) | (g << 8) | b; }
   function bin(r, g, b) { return ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2); }
 
@@ -221,33 +314,53 @@ function quantize(pixels) {
     : [...histogram.values()].map(point => ({ ...point, rgb: point.rgb.map(sum => sum / point.weight) }));
   const fine = chooseColors(partition(points, 128));
   const fineColors = fine.map((cluster, key) => ({ ...cluster.center, key }));
-  const coarse = chooseColors(partition(fineColors.slice(), 16));
   const fineByInput = new Map();
-  const coarseByFine = [];
   for (const [index, cluster] of fine.entries()) {
     for (const point of cluster.points) fineByInput.set(point.key, index);
   }
-  for (const cluster of coarse) {
-    for (const point of cluster.points) coarseByFine[point.key] = cluster.center.rgb;
-  }
-
   const finePixels = new Uint8ClampedArray(pixels.length);
-  const coarsePixels = new Uint8ClampedArray(pixels.length);
+  const pixelColors = new Uint8Array(pixels.length / 4);
   const inputKey = exact ? pack : bin;
   for (let i = 0; i < pixels.length; i += 4) {
     const alpha = pixels[i + 3];
     if (!alpha) continue;
     const index = fineByInput.get(inputKey(pixels[i], pixels[i + 1], pixels[i + 2]));
     finePixels.set(fineColors[index].rgb, i);
-    coarsePixels.set(coarseByFine[index], i);
+    pixelColors[i / 4] = index;
     finePixels[i + 3] = alpha;
+  }
+  return { finePixels, pixelColors, fineColors };
+}
+
+function copyGroups(groups) {
+  return groups.map(({ target, sources }) => ({ target, sources: sources.slice() }));
+}
+
+function reducePalette(image, limit) {
+  const { finePixels, pixelColors, fineColors, edits } = image;
+  const saved = edits.get(limit);
+  const groups = saved ? copyGroups(saved) : chooseColors(partition(fineColors.slice(), limit))
+    .sort((a, b) => b.center.weight - a.center.weight)
+    .map(cluster => ({
+      target: cluster.center.rgb,
+      sources: cluster.points.sort((a, b) => b.weight - a.weight).map(point => point.rgb)
+    }));
+  const sourceIndices = new Map(fineColors.map(color => [color.rgb, color.key]));
+  const targets = [];
+  for (const group of groups) {
+    for (const source of group.sources) targets[sourceIndices.get(source)] = group.target;
+  }
+  const coarsePixels = new Uint8ClampedArray(finePixels.length);
+  for (let i = 0; i < finePixels.length; i += 4) {
+    const alpha = finePixels[i + 3];
+    if (!alpha) continue;
+    const color = targets[pixelColors[i / 4]];
+    coarsePixels[i] = color[0];
+    coarsePixels[i + 1] = color[1];
+    coarsePixels[i + 2] = color[2];
     coarsePixels[i + 3] = alpha;
   }
-  const groups = coarse.sort((a, b) => b.center.weight - a.center.weight).map(cluster => ({
-    target: cluster.center.rgb,
-    sources: cluster.points.sort((a, b) => b.weight - a.weight).map(point => point.rgb)
-  }));
-  return { finePixels, coarsePixels, fineCount: fine.length, groups };
+  return { finePixels, coarsePixels, fineCount: fineColors.length, groups };
 }
 
 // A small original landscape with gradients and fine details for the default comparison.
@@ -337,20 +450,157 @@ function sampleImage() {
 const fileInput = document.querySelector('#file');
 const compare = document.querySelector('#compare');
 const status = document.querySelector('#status');
+const colorLimit = document.querySelector('#color-limit');
+const limitValue = document.querySelector('#color-limit-value');
+const reducedLimit = document.querySelector('#reduced-limit');
+const undoButton = document.querySelector('#undo');
+const redoButton = document.querySelector('#redo');
+const historyStatus = document.querySelector('#history-status');
+const projectInput = document.querySelector('#project-file');
+const saveProjectButton = document.querySelector('#save-project');
+const sideLayout = document.querySelector('#layout-side');
+const stackedLayout = document.querySelector('#layout-stacked');
+let undoStack = [];
+let redoStack = [];
+let committedLimit = colorLimit.valueAsNumber;
+let activeImage;
+let sliderFrame;
 const workerUrl = URL.createObjectURL(new Blob([
-  quantize.toString(),
-  '\nself.onmessage = ({ data }) => { const result = quantize(data); self.postMessage(result, [result.finePixels.buffer, result.coarsePixels.buffer]); };'
+  [representative, describe, partition, chooseColors, quantize].map(fn => fn.toString()).join('\n'),
+  '\nself.onmessage = ({ data }) => { const result = quantize(data); self.postMessage(result, [result.finePixels.buffer, result.pixelColors.buffer]); };'
 ], { type: 'text/javascript' }));
 let revision = 0;
 let worker;
+
+function projectData(image, limit, layout, undo, redo) {
+  const { width, height, name, fineColors, finePixels, pixelColors, edits, selection } = image;
+  const colorIndices = new Map(fineColors.map(({ rgb, key }) => [rgb.join(','), key]));
+  const colorIndex = rgb => colorIndices.get(rgb.join(','));
+  const encodeGroups = groups => groups?.map(({ target, sources }) => [colorIndex(target), sources.map(colorIndex)]) ?? null;
+  const encodeHistory = history => history.map(edit => edit.limit === undefined ? edit : {
+    label: edit.label, limit: edit.limit, before: encodeGroups(edit.before), after: encodeGroups(edit.after)
+  });
+  const pixelData = new Uint8Array(pixelColors.length * 2);
+  for (let p = 0; p < pixelColors.length; p++) {
+    pixelData[p * 2] = pixelColors[p];
+    pixelData[p * 2 + 1] = finePixels[p * 4 + 3];
+  }
+  let binary = '';
+  for (let i = 0; i < pixelData.length; i += 8192) {
+    binary += String.fromCharCode(...pixelData.subarray(i, i + 8192));
+  }
+  return {
+    format: 'genshoku-shokunin', version: 1, width, height, name, limit, layout,
+    palette: fineColors.map(({ rgb, weight }) => [rgb, weight]),
+    pixels: btoa(binary),
+    edits: [...edits].map(([colorLimit, groups]) => [colorLimit, encodeGroups(groups)]),
+    undo: encodeHistory(undo), redo: encodeHistory(redo),
+    selection: selection ? [selection.kind, colorIndex(selection.color)] : null
+  };
+}
+
+function readProject(data) {
+  function requireValid(condition) {
+    if (!condition) throw new Error('Invalid project data');
+  }
+  const validLimit = limit => Number.isInteger(limit) && limit >= 2 && limit <= 128;
+  requireValid(data?.format === 'genshoku-shokunin' && data.version === 1);
+  const { width, height, name, limit, layout } = data;
+  const count = width * height;
+  requireValid(Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 &&
+    Number.isSafeInteger(count) && typeof name === 'string' && validLimit(limit) &&
+    (layout === 'side' || layout === 'stacked'));
+  requireValid(Array.isArray(data.palette) && data.palette.length <= 128);
+  const fineColors = data.palette.map((entry, key) => {
+    requireValid(Array.isArray(entry) && entry.length === 2);
+    const [rgb, weight] = entry;
+    requireValid(Array.isArray(rgb) && rgb.length === 3 &&
+      rgb.every(channel => Number.isInteger(channel) && channel >= 0 && channel <= 255) &&
+      Number.isFinite(weight) && weight > 0 && weight <= count);
+    return { key, rgb, weight };
+  });
+  requireValid(new Set(fineColors.map(color => color.rgb.join(','))).size === fineColors.length);
+  const colorAt = index => {
+    requireValid(Number.isInteger(index) && index >= 0 && index < fineColors.length);
+    return fineColors[index].rgb;
+  };
+  requireValid(typeof data.pixels === 'string' && data.pixels.length === Math.ceil(count * 2 / 3) * 4);
+  const binary = atob(data.pixels);
+  requireValid(binary.length === count * 2);
+  const finePixels = new Uint8ClampedArray(count * 4);
+  const pixelColors = new Uint8Array(count);
+  const opacity = new Float64Array(fineColors.length);
+  for (let p = 0; p < count; p++) {
+    const index = binary.charCodeAt(p * 2);
+    const alpha = binary.charCodeAt(p * 2 + 1);
+    if (!alpha) continue;
+    finePixels.set(colorAt(index), p * 4);
+    finePixels[p * 4 + 3] = alpha;
+    pixelColors[p] = index;
+    opacity[index] += alpha;
+  }
+  requireValid(fineColors.every(({ key, weight }) => opacity[key] > 0 &&
+    Math.abs(opacity[key] / 255 - weight) <= weight * 1e-7));
+
+  function decodeGroups(groups) {
+    requireValid(Array.isArray(groups) && groups.length <= fineColors.length);
+    const targets = new Set();
+    const sources = new Set();
+    const decoded = groups.map(entry => {
+      requireValid(Array.isArray(entry) && entry.length === 2);
+      const [target, members] = entry;
+      requireValid(!targets.has(target) && Array.isArray(members) && members.length <= fineColors.length);
+      targets.add(target);
+      return { target: colorAt(target), sources: members.map(member => {
+        requireValid(!sources.has(member));
+        sources.add(member);
+        return colorAt(member);
+      }) };
+    });
+    requireValid(sources.size === fineColors.length);
+    return decoded;
+  }
+
+  function decodeHistory(history) {
+    requireValid(Array.isArray(history));
+    return history.map(edit => {
+      requireValid(edit && typeof edit.label === 'string' && edit.label.length <= 80);
+      const { label, limit, before, after } = edit;
+      if (limit === undefined) {
+        requireValid(validLimit(before) && validLimit(after));
+        return { label, before, after };
+      }
+      requireValid(validLimit(limit));
+      return { label, limit, before: before === null ? undefined : decodeGroups(before), after: decodeGroups(after) };
+    });
+  }
+
+  requireValid(Array.isArray(data.edits) && data.edits.length <= 127);
+  const edits = new Map();
+  for (const entry of data.edits) {
+    requireValid(Array.isArray(entry) && entry.length === 2 && validLimit(entry[0]) && !edits.has(entry[0]));
+    edits.set(entry[0], decodeGroups(entry[1]));
+  }
+  let selection = null;
+  if (data.selection !== null) {
+    requireValid(Array.isArray(data.selection) && data.selection.length === 2);
+    const [kind, index] = data.selection;
+    requireValid(kind === '128色版の色' || kind === '代表色');
+    selection = { kind, color: colorAt(index) };
+  }
+  return {
+    image: { width, height, name, fineColors, finePixels, pixelColors, edits, selection },
+    limit, layout, undo: decodeHistory(data.undo), redo: decodeHistory(data.redo)
+  };
+}
 
 function hasColor(pixels, offset, [r, g, b]) {
   return pixels[offset] === r && pixels[offset + 1] === g && pixels[offset + 2] === b;
 }
 
-function reassignColor(finePixels, coarsePixels, source, target) {
-  for (let i = 0; i < finePixels.length; i += 4) {
-    if (finePixels[i + 3] && hasColor(finePixels, i, source)) coarsePixels.set(target, i);
+function reassignColor(reference, coarsePixels, source, target) {
+  for (let i = 0; i < reference.length; i += 4) {
+    if (reference[i + 3] && hasColor(reference, i, source)) coarsePixels.set(target, i);
   }
 }
 
@@ -362,11 +612,76 @@ function fadeOtherColors(output, original, reference, color) {
   }
 }
 
-function publish(result, width, height, name) {
-  const previews = [['#preview128', result.finePixels], ['#preview16', result.coarsePixels]].map(([selector, pixels]) => {
+function groupDistanceMoments(colors, target, weights) {
+  let weight = 0;
+  let sum = 0;
+  let sumSquared = 0;
+  for (const color of colors) {
+    const share = weights.get(color);
+    const distance = Math.hypot(color[0] - target[0], color[1] - target[1], color[2] - target[2]);
+    weight += share;
+    sum += share * distance;
+    sumSquared += share * distance * distance;
+  }
+  return { weight, sum, sumSquared };
+}
+
+function distanceStatistics({ weight, sum, sumSquared }) {
+  if (!weight) return null;
+  const mean = sum / weight;
+  const deviation = Math.sqrt(Math.max(0, sumSquared / weight - mean ** 2));
+  return { mean, deviation };
+}
+
+function formatDistance(stats) {
+  if (!stats) return '平均 — ・ 標準偏差 —';
+  return '平均 ' + stats.mean.toFixed(1) + ' ・ 標準偏差 ' + stats.deviation.toFixed(1);
+}
+
+const histogramBinWidth = 5;
+const histogramBinCount = 6;
+
+function histogramIndex(deviation) {
+  // Group labels and bins use the same displayed precision.
+  const rounded = Number(deviation.toFixed(1));
+  return Math.min(Math.floor(rounded / histogramBinWidth), histogramBinCount - 1);
+}
+
+const histogram = document.querySelector('#histogram-bins');
+const histogramBins = Array.from({ length: histogramBinCount }, (_, index) => {
+  const min = index * histogramBinWidth;
+  const max = min + histogramBinWidth;
+  const last = index === histogramBinCount - 1;
+  const range = last ? min + '以上' : min + '–<' + max;
+  const description = last ? min + '以上' : min + '以上' + max + '未満';
+  const item = document.createElement('li');
+  item.className = 'histogram-bin';
+  item.innerHTML = '<div class="bin-plot" aria-hidden="true"><span class="bin-count"></span><span class="bin-bar"></span></div><span class="bin-range" aria-hidden="true"></span>';
+  item.querySelector('.bin-range').textContent = range;
+  histogram.append(item);
+  return { item, count: item.querySelector('.bin-count'), description };
+});
+
+function renderHistogram(counts) {
+  const peak = Math.max(1, ...counts);
+  for (const [index, { item, count, description }] of histogramBins.entries()) {
+    const value = counts[index];
+    const label = description + '、' + value + 'グループ';
+    item.setAttribute('aria-label', label);
+    item.title = label;
+    count.textContent = value;
+    item.style.setProperty('--bar-height', (24 * value / peak) + 'px');
+  }
+}
+
+function publish(image, limit, selectedColor) {
+  const { width, height, name } = image;
+  image.selection = null;
+  const result = reducePalette(image, limit);
+  const previews = [['#preview128', result.finePixels], ['#previewReduced', result.coarsePixels]].map(([selector, pixels]) => {
     const canvas = document.querySelector(selector);
-    canvas.width = width;
-    canvas.height = height;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     return { context: canvas.getContext('2d'), original: new ImageData(pixels, width, height) };
   });
   let selection;
@@ -390,7 +705,6 @@ function publish(result, width, height, name) {
     }
   }
 
-  render();
   document.querySelector('#file-name').textContent = name;
   document.querySelector('#dimensions').textContent = width + ' × ' + height + ' px';
   document.querySelector('#count128').textContent = '使用色 ' + result.fineCount;
@@ -409,42 +723,125 @@ function publish(result, width, height, name) {
 
   const groups = document.querySelector('#groups');
   const paletteStatus = document.querySelector('#palette-status');
+  const newGroupHint = document.querySelector('#new-group-hint');
+  newGroupHint.hidden = true;
   const palette = [];
+  const weights = new Map(image.fineColors.map(({ rgb, weight }) => [rgb, weight]));
   groups.replaceChildren();
   paletteStatus.textContent = '';
 
-  function updateCount() {
-    const used = palette.filter(group => group.sources.childElementCount > 0).length;
-    document.querySelector('#count16').textContent = '使用色 ' + used;
+  function updatePaletteSummary() {
+    let used = 0;
+    const overall = { weight: 0, sum: 0, sumSquared: 0 };
+    const counts = Array(histogramBinCount).fill(0);
+    for (const group of palette) {
+      const moments = groupDistanceMoments(group.colors, group.target, weights);
+      const stats = distanceStatistics(moments);
+      if (stats) {
+        used++;
+        counts[histogramIndex(stats.deviation)]++;
+      }
+      overall.weight += moments.weight;
+      overall.sum += moments.sum;
+      overall.sumSquared += moments.sumSquared;
+      group.distance.textContent = formatDistance(stats);
+    }
+    document.querySelector('#distance-summary').textContent = formatDistance(distanceStatistics(overall));
+    renderHistogram(counts);
+    document.querySelector('#countReduced').textContent = '使用色 ' + used;
     document.querySelector('#palette-count').textContent = result.fineCount + ' 色 → ' + used + ' 色';
   }
 
-  function toggle(button, color, reference) {
-    const wasSelected = selection?.button === button;
+  function setSelection(next) {
     selection?.button.setAttribute('aria-pressed', 'false');
-    selection = wasSelected ? null : { button, color, reference };
+    selection = next;
+    image.selection = next ? { kind: next.kind, color: next.color } : null;
     selection?.button.setAttribute('aria-pressed', 'true');
+  }
+
+  function toggle(button, color, reference, kind) {
+    setSelection(selection?.button === button ? null : { button, color, reference, kind });
     render();
   }
 
-  function setDropGroup(group) {
-    dropGroup?.row.classList.remove('drag-over');
-    dropGroup = group;
-    dropGroup?.row.classList.add('drag-over');
+  function setDropGroup(target) {
+    if (target === dropGroup || (target?.edge && target.row === dropGroup?.row && target.edge === dropGroup.edge)) return;
+    const marker = drop => drop.edge ? 'drop-' + drop.edge : 'drag-over';
+    if (dropGroup?.row) dropGroup.row.classList.remove(marker(dropGroup));
+    dropGroup = target;
+    if (dropGroup?.row) dropGroup.row.classList.add(marker(dropGroup));
   }
 
-  function findDropGroup(x, y) {
-    const row = document.elementFromPoint(x, y)?.closest('.group');
+  function nearestGroup(x, y) {
+    let nearest;
+    let bestDistance = Infinity;
+    for (const group of palette) {
+      const bounds = group.row.getBoundingClientRect();
+      const dx = Math.max(bounds.left - x, x - bounds.right, 0);
+      const dy = Math.max(bounds.top - y, y - bounds.bottom, 0);
+      const distance = Math.hypot(dx, dy);
+      if (distance < bestDistance) {
+        nearest = group;
+        bestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  function verticalInsertion(group, y) {
+    const { top, height } = group.row.getBoundingClientRect();
+    const edge = y < top + height / 2 ? 'before' : 'after';
+    return { group, row: group.row, edge };
+  }
+
+  function findSortTarget(hit, group, x, y) {
+    const anchor = group ?? (hit?.closest('#groups') === groups ? nearestGroup(x, y) : null);
+    return anchor && anchor !== drag.entry.group ? verticalInsertion(anchor, y) : null;
+  }
+
+  function findCreationSlot(x, y) {
+    const group = nearestGroup(x, y);
+    const bounds = group.row.getBoundingClientRect();
+    const side = x < bounds.left ? -1 : x > bounds.right ? 1 : 0;
+    const neighbour = side && palette[palette.indexOf(group) + side];
+    if (neighbour) {
+      const [left, right] = side < 0 ? [neighbour, group] : [group, neighbour];
+      const leftBounds = left.row.getBoundingClientRect();
+      const rightBounds = right.row.getBoundingClientRect();
+      if (x >= leftBounds.right && x <= rightBounds.left &&
+          y >= Math.max(leftBounds.top, rightBounds.top) && y <= Math.min(leftBounds.bottom, rightBounds.bottom)) {
+        return { group: right, row: right.row, edge: 'left', create: true };
+      }
+    }
+    return { ...verticalInsertion(group, y), create: true };
+  }
+
+  function findDropTarget(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    const row = hit?.closest('.group');
     const group = palette.find(item => item.row === row);
-    return group === drag.entry.group ? null : group;
+    if (drag.onDrop === reorderGroups) return findSortTarget(hit, group, x, y);
+    if (group === drag.entry.group) return null;
+    return group ?? (drag.onDrop === moveColor ? findCreationSlot(x, y) : null);
   }
 
   function trackDrag() {
     const { x, y } = drag;
+    const target = findDropTarget(x, y);
+    setDropGroup(target);
+    newGroupHint.hidden = !target?.create;
+    if (!newGroupHint.hidden) {
+      const margin = 8;
+      const offset = 16;
+      const { width, height } = newGroupHint.getBoundingClientRect();
+      const left = Math.max(margin, Math.min(x + offset, innerWidth - width - margin));
+      const below = y + offset;
+      const top = below + height + margin <= innerHeight ? below : y - height - offset;
+      newGroupHint.style.left = left + 'px';
+      newGroupHint.style.top = Math.max(margin, Math.min(top, innerHeight - height - margin)) + 'px';
+    }
     drag.preview.style.left = x + 'px';
     drag.preview.style.top = y + 'px';
-    const group = findDropGroup(x, y);
-    if (group !== dropGroup) setDropGroup(group);
   }
 
   function scrollWhileDragging() {
@@ -453,8 +850,9 @@ function publish(result, width, height, name) {
       finishDrag();
       return;
     }
-    const previewBottom = document.querySelector('.preview').getBoundingClientRect().bottom;
-    const top = Math.max(0, previewBottom) + 30;
+    const previewBounds = document.querySelector('.preview').getBoundingClientRect();
+    const paletteIsBesidePreview = groups.getBoundingClientRect().left >= previewBounds.right;
+    const top = (paletteIsBesidePreview ? 0 : Math.max(0, previewBounds.bottom)) + 30;
     if (drag.y < top) window.scrollBy(0, -10);
     else if (drag.y > innerHeight - 38) window.scrollBy(0, 10);
     trackDrag();
@@ -463,10 +861,12 @@ function publish(result, width, height, name) {
 
   function finishDrag(event) {
     if (!drag || (event && drag.pointerId !== event.pointerId)) return;
-    const { entry, preview, frame } = drag;
-    const destination = preview && event?.type === 'pointerup'
-      ? findDropGroup(event.clientX, event.clientY)
-      : null;
+    const { entry, onDrop, preview, frame } = drag;
+    let destination = null;
+    if (preview && event?.type === 'pointerup') {
+      const { clientX: x, clientY: y } = event;
+      if (x >= 0 && x < innerWidth && y >= 0 && y < innerHeight) destination = findDropTarget(x, y);
+    }
     drag = null;
     if (!preview) return;
     suppressClick = entry.button;
@@ -474,29 +874,123 @@ function publish(result, width, height, name) {
     preview.remove();
     entry.button.classList.remove('dragging');
     setDropGroup(null);
-    if (destination) moveColor(entry, destination);
+    newGroupHint.hidden = true;
+    if (destination?.create) splitSource(entry, destination);
+    else if (destination) onDrop(entry, destination);
   }
 
   function updateGroup(group) {
     const count = group.sources.childElementCount;
     group.row.setAttribute('aria-label', '代表色 ' + hex(group.target) + ' にまとまる ' + count + ' 色');
     group.button.setAttribute('aria-disabled', String(count === 0));
-    if (!count && selection?.button === group.button) {
-      group.button.setAttribute('aria-pressed', 'false');
-      selection = null;
+    if (!count && selection?.button === group.button) setSelection(null);
+  }
+
+  function transferSource(entry, destination) {
+    const previous = entry.group;
+    previous.colors.splice(previous.colors.indexOf(entry.color), 1);
+    previous.entries.delete(entry);
+    destination.colors.push(entry.color);
+    destination.entries.add(entry);
+    destination.sources.append(entry.button);
+    entry.group = destination;
+  }
+
+  function applyPaletteEdit(label, message, nextGroups = result.groups) {
+    const before = image.edits.get(limit);
+    const after = copyGroups(nextGroups);
+    image.edits.set(limit, after);
+    if (nextGroups === result.groups) {
+      updatePaletteSummary();
+      render();
+    } else {
+      try {
+        publish(image, limit, selection);
+      } catch {
+        if (before) image.edits.set(limit, before);
+        else image.edits.delete(limit);
+        fail('新しい色グループを表示できませんでした。');
+        return;
+      }
     }
+    recordEdit({ label, limit, before, after });
+    paletteStatus.textContent = message;
   }
 
   function moveColor(entry, destination) {
     const previous = entry.group;
     reassignColor(result.finePixels, result.coarsePixels, entry.color, destination.target);
-    destination.sources.append(entry.button);
-    entry.group = destination;
+    transferSource(entry, destination);
     updateGroup(previous);
     updateGroup(destination);
-    updateCount();
-    render();
-    paletteStatus.textContent = hex(entry.color) + ' を代表色 ' + hex(destination.target) + ' に移動しました。';
+    applyPaletteEdit('色見本の移動', hex(entry.color) + ' を代表色 ' + hex(destination.target) + ' に移動しました。');
+  }
+
+  function splitSource(entry, insertion) {
+    const { color, group } = entry;
+    const matching = palette.find(item => hasColor(item.target, 0, color));
+    if (matching && matching !== group) {
+      moveColor(entry, matching);
+      return;
+    }
+    if (matching && group.colors.length === 1) {
+      paletteStatus.textContent = hex(color) + ' はすでに独立しています。';
+      return;
+    }
+
+    const nextGroups = copyGroups(result.groups);
+    const previous = nextGroups[result.groups.indexOf(group.model)];
+    const anchorIndex = result.groups.indexOf(insertion.group.model);
+    const index = anchorIndex + (insertion.edge === 'after' ? 1 : 0);
+    nextGroups.splice(index, 0, { target: color, sources: [color] });
+    previous.sources.splice(previous.sources.indexOf(color), 1);
+    if (previous.sources.length === 0) {
+      nextGroups.splice(nextGroups.indexOf(previous), 1);
+    } else if (matching) {
+      const targets = new Set(nextGroups.map(item => hex(item.target)));
+      const available = rgb => !targets.has(hex(rgb));
+      const replacement = previous.sources.find(available) ?? image.fineColors.find(item => available(item.rgb))?.rgb;
+      if (replacement) {
+        previous.target = replacement;
+      } else {
+        // Every source color is already reserved, so recycle an empty group's slot.
+        const empty = nextGroups.findIndex(item => item.sources.length === 0);
+        previous.target = nextGroups.splice(empty, 1)[0].target;
+      }
+    }
+    applyPaletteEdit('色グループの作成', hex(color) + ' を新しいグループに分けました。', nextGroups);
+  }
+
+  function mergeGroups(entry, destination) {
+    const previous = entry.group;
+    const { coarsePixels } = result;
+    reassignColor(coarsePixels, coarsePixels, previous.target, destination.target);
+    for (const source of previous.entries) transferSource(source, destination);
+    if (selection?.button === previous.button) {
+      setSelection({ button: destination.button, color: destination.target, reference: coarsePixels, kind: '代表色' });
+    }
+    const restoreFocus = document.activeElement === previous.button;
+    result.groups.splice(result.groups.indexOf(previous.model), 1);
+    palette.splice(palette.indexOf(previous), 1);
+    previous.row.remove();
+    updateGroup(destination);
+    if (restoreFocus) destination.button.focus({ preventScroll: true });
+    applyPaletteEdit('色グループの統合', '代表色 ' + hex(previous.target) + ' のグループを ' + hex(destination.target) + ' にまとめました。');
+  }
+
+  function reorderGroups({ group, button }, destination) {
+    const from = palette.indexOf(group);
+    const anchor = palette.indexOf(destination.group);
+    const to = anchor + (destination.edge === 'after' ? 1 : 0) - (from < anchor ? 1 : 0);
+    if (from === to) return;
+    const restoreFocus = document.activeElement === button;
+    palette.splice(from, 1);
+    palette.splice(to, 0, group);
+    result.groups.splice(from, 1);
+    result.groups.splice(to, 0, group.model);
+    groups.insertBefore(group.row, palette[to + 1]?.row ?? null);
+    if (restoreFocus) button.focus({ preventScroll: true });
+    applyPaletteEdit('色グループの並べ替え', '代表色 ' + hex(group.target) + ' のグループを ' + (to + 1) + ' 番目に移動しました。');
   }
 
   function highlightButton(kind, color, reference) {
@@ -505,15 +999,49 @@ function publish(result, width, height, name) {
     button.type = 'button';
     button.setAttribute('aria-label', kind + ' ' + code + ' のピクセルを強調表示');
     button.setAttribute('aria-pressed', 'false');
-    button.setAttribute('aria-controls', 'preview128 preview16');
+    button.setAttribute('aria-controls', 'preview128 previewReduced');
+    if (selectedColor?.kind === kind && hasColor(color, 0, selectedColor.color)) {
+      setSelection({ button, color, reference, kind });
+    }
     button.addEventListener('click', event => {
       if (suppressClick === button && event.detail) return;
-      if (button.getAttribute('aria-disabled') !== 'true') toggle(button, color, reference);
+      if (button.getAttribute('aria-disabled') !== 'true') toggle(button, color, reference, kind);
     });
     return button;
   }
 
-  for (const { sources, target } of result.groups) {
+  function enableDrag(entry, onDrop) {
+    const { button, color } = entry;
+    button.addEventListener('pointerdown', event => {
+      if (drag || !event.isPrimary || event.button !== 0 || button.getAttribute('aria-disabled') === 'true') return;
+      suppressClick = null;
+      const { pointerId, clientX: x, clientY: y } = event;
+      drag = { entry, onDrop, pointerId, x, y };
+      button.setPointerCapture(pointerId);
+    });
+    button.addEventListener('pointermove', event => {
+      if (drag?.pointerId !== event.pointerId) return;
+      const { clientX: x, clientY: y } = event;
+      if (!drag.preview && Math.hypot(x - drag.x, y - drag.y) < 6) return;
+      drag.x = x;
+      drag.y = y;
+      if (!drag.preview) {
+        const preview = swatch(hex(color));
+        preview.classList.add('drag-preview');
+        document.body.append(preview);
+        drag.preview = preview;
+        button.classList.add('dragging');
+        drag.frame = requestAnimationFrame(scrollWhileDragging);
+      }
+      trackDrag();
+    });
+    button.addEventListener('pointerup', finishDrag);
+    button.addEventListener('pointercancel', finishDrag);
+    button.addEventListener('lostpointercapture', finishDrag);
+  }
+
+  for (const model of result.groups) {
+    const { sources, target } = model;
     const row = document.createElement('div');
     row.className = 'group';
     row.setAttribute('role', 'group');
@@ -528,8 +1056,11 @@ function publish(result, width, height, name) {
     const code = document.createElement('code');
     code.textContent = hex(target);
     destination.append(swatch(hex(target)), code);
-    const group = { row, sources: sourceList, target, button: destination };
+    const distance = document.createElement('p');
+    distance.className = 'group-distance';
+    const group = { model, row, sources: sourceList, colors: sources, entries: new Set(), target, button: destination, distance };
     palette.push(group);
+    enableDrag({ button: destination, color: target, group }, mergeGroups);
 
     for (const color of sources) {
       const button = highlightButton('128色版の色', color, result.finePixels);
@@ -537,47 +1068,173 @@ function publish(result, width, height, name) {
       button.title = hex(color);
       button.style.backgroundColor = hex(color);
       const entry = { button, color, group };
-      button.addEventListener('pointerdown', event => {
-        if (drag || !event.isPrimary || event.button !== 0) return;
-        suppressClick = null;
-        const { pointerId, clientX: x, clientY: y } = event;
-        drag = { entry, pointerId, x, y };
-        button.setPointerCapture(pointerId);
-      });
-      button.addEventListener('pointermove', event => {
-        if (drag?.pointerId !== event.pointerId) return;
-        const { clientX: x, clientY: y } = event;
-        if (!drag.preview && Math.hypot(x - drag.x, y - drag.y) < 6) return;
-        drag.x = x;
-        drag.y = y;
-        if (!drag.preview) {
-          const preview = swatch(hex(color));
-          preview.classList.add('drag-preview');
-          document.body.append(preview);
-          drag.preview = preview;
-          button.classList.add('dragging');
-          drag.frame = requestAnimationFrame(scrollWhileDragging);
-        }
-        trackDrag();
-      });
-      button.addEventListener('pointerup', finishDrag);
-      button.addEventListener('pointercancel', finishDrag);
-      button.addEventListener('lostpointercapture', finishDrag);
+      group.entries.add(entry);
+      enableDrag(entry, moveColor);
       sourceList.append(button);
     }
 
-    row.append(sourceList, arrow, destination);
+    const grip = document.createElement('button');
+    grip.className = 'group-sort';
+    grip.type = 'button';
+    grip.title = 'ドラッグまたは上下キーで並べ替え';
+    grip.setAttribute('aria-label', '代表色 ' + hex(target) + ' のグループを並べ替え');
+    grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+    const dots = document.createElement('span');
+    dots.setAttribute('aria-hidden', 'true');
+    grip.append(dots);
+    const sortEntry = { button: grip, color: target, group };
+    enableDrag(sortEntry, reorderGroups);
+    grip.addEventListener('keydown', event => {
+      const up = event.key === 'ArrowUp';
+      if ((!up && event.key !== 'ArrowDown') || drag) return;
+      event.preventDefault();
+      const neighbour = palette[palette.indexOf(group) + (up ? -1 : 1)];
+      if (neighbour) reorderGroups(sortEntry, { group: neighbour, edge: up ? 'before' : 'after' });
+    });
+
+    row.append(sourceList, arrow, destination, distance, grip);
     groups.append(row);
     updateGroup(group);
   }
-  updateCount();
+  updatePaletteSummary();
+  render();
+  reducedLimit.textContent = limit;
+  document.querySelector('#previewReduced').setAttribute('aria-label', limit + '色版のプレビュー');
   status.textContent = result.groups.length ? '' : 'この画像には表示できる色がありません。';
   compare.setAttribute('aria-busy', 'false');
+  colorLimit.disabled = false;
+}
+
+function updateHistoryButtons() {
+  const available = activeImage && !colorLimit.disabled;
+  undoButton.disabled = !available || undoStack.length === 0;
+  redoButton.disabled = !available || redoStack.length === 0;
+  saveProjectButton.disabled = !available;
+}
+
+function recordEdit(edit) {
+  undoStack.push(edit);
+  redoStack.length = 0;
+  updateHistoryButtons();
+}
+
+function commitColorLimit() {
+  if (!activeImage || colorLimit.disabled) return;
+  const limit = colorLimit.valueAsNumber;
+  if (limit !== Number(reducedLimit.textContent)) {
+    cancelAnimationFrame(sliderFrame);
+    try {
+      publish(activeImage, limit);
+    } catch {
+      fail('プレビューを表示できませんでした。');
+      return;
+    }
+  }
+  if (limit === committedLimit) return;
+  const before = committedLimit;
+  committedLimit = limit;
+  recordEdit({ label: '色数の変更', before, after: limit });
+}
+
+function restoreGroups(limit, groups) {
+  if (groups) activeImage.edits.set(limit, groups);
+  else activeImage.edits.delete(limit);
+}
+
+function stepHistory(redo) {
+  if (!activeImage || colorLimit.disabled) return;
+  commitColorLimit();
+  const from = redo ? redoStack : undoStack;
+  const to = redo ? undoStack : redoStack;
+  const edit = from.at(-1);
+  if (!edit) return;
+  cancelAnimationFrame(sliderFrame);
+  const state = redo ? edit.after : edit.before;
+  const paletteEdit = edit.limit !== undefined;
+  const limit = paletteEdit ? edit.limit : state;
+  const previousGroups = paletteEdit ? activeImage.edits.get(limit) : null;
+  try {
+    if (paletteEdit) restoreGroups(limit, state);
+    publish(activeImage, limit);
+  } catch {
+    if (paletteEdit) restoreGroups(limit, previousGroups);
+    fail('編集履歴を適用できませんでした。');
+    return;
+  }
+  committedLimit = limit;
+  colorLimit.value = String(limit);
+  showLimit(limit);
+  to.push(from.pop());
+  updateHistoryButtons();
+  historyStatus.textContent = edit.label + (redo ? 'をやり直しました。' : 'を元に戻しました。');
+}
+
+function showLimit(limit) {
+  limitValue.value = limit + ' 色';
+  colorLimit.setAttribute('aria-valuetext', limit + ' 色');
 }
 
 function fail(message) {
+  colorLimit.value = reducedLimit.textContent;
+  showLimit(colorLimit.valueAsNumber);
   status.textContent = message;
+  colorLimit.disabled = !activeImage;
+  updateHistoryButtons();
   compare.setAttribute('aria-busy', 'false');
+}
+
+function installImage(image, limit, undo = [], redo = []) {
+  publish(image, limit, image.selection);
+  activeImage = image;
+  committedLimit = limit;
+  colorLimit.value = String(limit);
+  showLimit(limit);
+  undoStack = undo;
+  redoStack = redo;
+  historyStatus.textContent = '';
+  updateHistoryButtons();
+}
+
+function saveProject() {
+  if (saveProjectButton.disabled) return;
+  commitColorLimit();
+  try {
+    const layout = sideLayout.checked ? 'side' : 'stacked';
+    const content = projectData(activeImage, committedLimit, layout, undoStack, redoStack);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    const stem = activeImage.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_');
+    link.href = url;
+    link.download = (stem || 'genshoku-shokunin') + '.genshoku.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    historyStatus.textContent = '作業ファイルを書き出しました。';
+  } catch {
+    fail('作業ファイルを書き出せませんでした。');
+  }
+}
+
+async function loadProject(file) {
+  if (!file) return;
+  const turn = beginLoad('作業ファイルを読み込んでいます…');
+  try {
+    const text = await file.text();
+    if (turn !== revision) return;
+    const project = readProject(JSON.parse(text));
+    try {
+      installImage(project.image, project.limit, project.undo, project.redo);
+    } catch (error) {
+      if (activeImage) publish(activeImage, committedLimit, activeImage.selection);
+      throw error;
+    }
+    sideLayout.checked = project.layout === 'side';
+    stackedLayout.checked = project.layout === 'stacked';
+    historyStatus.textContent = '作業ファイルを読み込みました。';
+  } catch {
+    if (turn === revision) fail('作業ファイルを読み込めませんでした。減色職人で保存したファイルを選んでください。');
+  }
 }
 
 function processImage(image, name) {
@@ -586,8 +1243,10 @@ function processImage(image, name) {
     worker = new Worker(workerUrl);
     const currentWorker = worker;
     currentWorker.onmessage = ({ data }) => {
+      if (currentWorker !== worker) return;
       try {
-        publish(data, width, height, name);
+        const loaded = { ...data, width, height, name, edits: new Map() };
+        installImage(loaded, colorLimit.valueAsNumber);
       } catch {
         fail('プレビューを表示できませんでした。');
       } finally {
@@ -596,7 +1255,7 @@ function processImage(image, name) {
     };
     currentWorker.onerror = () => {
       currentWorker.terminate();
-      fail('減色処理に失敗しました。');
+      if (currentWorker === worker) fail('減色処理に失敗しました。');
     };
     currentWorker.postMessage(image.data, [image.data.buffer]);
   } catch {
@@ -604,12 +1263,22 @@ function processImage(image, name) {
   }
 }
 
-async function loadFile(file) {
-  if (!file) return;
+function beginLoad(message) {
+  commitColorLimit();
   const turn = ++revision;
   worker?.terminate();
-  status.textContent = '画像を処理しています…';
+  worker = null;
+  cancelAnimationFrame(sliderFrame);
+  colorLimit.disabled = true;
+  updateHistoryButtons();
+  status.textContent = message;
   compare.setAttribute('aria-busy', 'true');
+  return turn;
+}
+
+async function loadFile(file) {
+  if (!file) return;
+  const turn = beginLoad('画像を処理しています…');
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -629,6 +1298,39 @@ async function loadFile(file) {
   }
 }
 
+colorLimit.addEventListener('input', () => {
+  const limit = colorLimit.valueAsNumber;
+  showLimit(limit);
+  cancelAnimationFrame(sliderFrame);
+  sliderFrame = requestAnimationFrame(() => {
+    if (!activeImage || colorLimit.disabled) return;
+    try {
+      publish(activeImage, limit);
+    } catch {
+      fail('プレビューを表示できませんでした。');
+    }
+  });
+});
+colorLimit.addEventListener('change', commitColorLimit);
+undoButton.addEventListener('click', () => stepHistory(false));
+redoButton.addEventListener('click', () => stepHistory(true));
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.altKey || !(event.metaKey || event.ctrlKey)) return;
+  const target = event.target;
+  if (target?.isContentEditable || target?.matches?.('textarea, input:not([type="range"])')) return;
+  const key = event.key.toLowerCase();
+  const redo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey && !event.shiftKey);
+  if (key !== 'z' && !redo) return;
+  if (redo ? redoButton.disabled : undoButton.disabled) return;
+  event.preventDefault();
+  stepHistory(redo);
+});
+document.querySelector('#open-project').addEventListener('click', () => projectInput.click());
+saveProjectButton.addEventListener('click', saveProject);
+projectInput.addEventListener('change', () => {
+  loadProject(projectInput.files[0]);
+  projectInput.value = '';
+});
 document.querySelector('#choose').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   loadFile(fileInput.files[0]);
